@@ -1,0 +1,36 @@
+{
+  "name": "offline-sync",
+  "version": "0.1.0",
+  "description": "Offline-first row sync: dirty flags, per-table merge rules, pull since a cursor, push in chunks",
+  "license": "MIT",
+  "author": "VillaErnest",
+  "repository": "github:VillaErnest/offline-sync",
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "files": ["dist", "README.md", "LICENSE", "examples"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./supabase": { "types": "./dist/supabase.d.ts", "default": "./dist/supabase.js" }
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "example": "tsx examples/two-devices.ts"
+  },
+  "peerDependencies": {
+    "@supabase/supabase-js": "^2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@supabase/supabase-js": { "optional": true }
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.119.0",
+    "@types/node": "^20.19.43",
+    "tsx": "^4.20.0",
+    "typescript": "~5.8.3",
+    "vitest": "^3.2.4"
+  }
+}
