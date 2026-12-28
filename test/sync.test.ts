@@ -84,6 +84,28 @@ describe("syncTables", () => {
     expect((await a.dirty("notes")).length).toBe(1);
   });
 
+  it("keeps a row dirty when it was edited while its push was in flight", async () => {
+    const phone = new MemoryLocalStore<Name>();
+    const remote = new MemoryRemoteStore<Name>();
+    await phone.upsert("notes", row("n1", "2026-01-01T00:00:00.000Z", { body: "first" }));
+    await phone.upsert("notes", row("n2", "2026-01-01T00:00:00.000Z", { body: "untouched" }));
+
+    const push = remote.push.bind(remote);
+    remote.push = async (table, rows) => {
+      await push(table, rows);
+      await phone.upsert("notes", row("n1", "2026-01-01T00:00:05.000Z", { body: "edited" }));
+      remote.push = push;
+    };
+
+    expect(await syncTables(registry, phone, remote)).toEqual({ pulled: 0, pushed: 2 });
+    expect(remote.rows.get("notes")?.get("n1")).toMatchObject({ body: "first" });
+    expect((await phone.dirty("notes")).map((dirtyRow) => dirtyRow.id)).toEqual(["n1"]);
+
+    expect(await syncTables(registry, phone, remote)).toEqual({ pulled: 0, pushed: 1 });
+    expect(remote.rows.get("notes")?.get("n1")).toMatchObject({ body: "edited" });
+    expect(await phone.dirty("notes")).toEqual([]);
+  });
+
   it("resends everything and pulls from scratch after a reset", async () => {
     const a = new MemoryLocalStore<Name>();
     const oldServer = new MemoryRemoteStore<Name>();

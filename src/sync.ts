@@ -1,5 +1,5 @@
 import { mergeLastWriteWins } from "./merge.ts";
-import { toLocal, toRemote, type LocalStore, type RemoteTableStore, type SyncedTable } from "./rows.ts";
+import { toLocal, toRemote, type LocalRow, type LocalStore, type RemoteTableStore, type SyncedTable } from "./rows.ts";
 
 export interface SyncResult {
   pulled: number;
@@ -43,7 +43,7 @@ export async function syncTables<Name extends string>(registry: SyncRegistry<Nam
     if (dirty.length > 0) {
       await remote.push(table.name, dirty.map((row) => toRemote(table, row)));
       if (!isCurrent()) return { pulled, pushed };
-      await local.markClean(table.name, dirty.map((row) => row.id));
+      await local.markClean(table.name, await idsUnchangedSincePush(local, table.name, dirty));
       pushed += dirty.length;
     }
   }
@@ -53,4 +53,17 @@ export async function syncTables<Name extends string>(registry: SyncRegistry<Nam
 export async function resetTables<Name extends string>(registry: SyncRegistry<Name>, local: LocalStore<Name>): Promise<void> {
   for (const table of registry.tables) await local.markAllDirty(table.name);
   await local.forgetPulls();
+}
+
+async function idsUnchangedSincePush<Name extends string>(local: LocalStore<Name>, table: Name, pushedRows: LocalRow[]): Promise<string[]> {
+  const pushedUpdatedAtById = new Map<string, string>();
+  for (const pushedRow of pushedRows) pushedUpdatedAtById.set(pushedRow.id, pushedRow.updatedAt);
+
+  const stillDirtyRows = await local.dirty(table);
+  const unchangedIds: string[] = [];
+  for (const dirtyRow of stillDirtyRows) {
+    if (pushedUpdatedAtById.get(dirtyRow.id) === dirtyRow.updatedAt) unchangedIds.push(dirtyRow.id);
+  }
+
+  return unchangedIds;
 }
